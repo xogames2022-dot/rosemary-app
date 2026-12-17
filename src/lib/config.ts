@@ -33,10 +33,17 @@ export const shadow = Platform.select({
 }) as object;
 
 export const MAX_WIDTH = 1200;
+/** Im Browser wird die App immer im Handyformat angezeigt. */
+export const PHONE_WIDTH = 430;
 
-/** Spaltenzahl für Produktraster je nach Bildschirmbreite. */
-export function useColumns() {
+/** Tatsächliche Breite der App (im Browser höchstens Handybreite). */
+export function useAppWidth() {
   const { width } = useWindowDimensions();
-  const w = Math.min(width, MAX_WIDTH);
+  return Platform.OS === 'web' ? Math.min(width, PHONE_WIDTH) : width;
+}
+
+/** Spaltenzahl für Produktraster je nach Breite (Tablets bekommen mehr Spalten). */
+export function useColumns() {
+  const w = Math.min(useAppWidth(), MAX_WIDTH);
   return w >= 1000 ? 4 : w >= 700 ? 3 : 2;
 }

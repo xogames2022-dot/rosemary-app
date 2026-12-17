@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router/tabs';
 import { ComponentProps } from 'react';
+import { Platform } from 'react-native';
 import { useCart } from '../../lib/cart';
 import { colors, fonts } from '../../lib/config';
 
@@ -18,7 +19,7 @@ export default function TabsLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border },
+        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, ...(Platform.OS === 'web' && { height: 64, paddingTop: 6, paddingBottom: 10 }) },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         headerStyle: { backgroundColor: colors.bg },
         headerShadowVisible: false,

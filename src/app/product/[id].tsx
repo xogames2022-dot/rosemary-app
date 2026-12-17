@@ -2,11 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, Loading } from '../../components/State';
 import { Product, formatPrice, getProduct, priceLabel, stripHtml } from '../../lib/api';
 import { useCart } from '../../lib/cart';
-import { MAX_WIDTH, colors, fonts, shadow } from '../../lib/config';
+import { MAX_WIDTH, colors, fonts, shadow, useAppWidth } from '../../lib/config';
 import { useAsync } from '../../lib/useAsync';
 
 export default function ProductScreen() {
@@ -19,7 +19,7 @@ export default function ProductScreen() {
 
 function ProductDetail({ product }: { product: Product }) {
   const cart = useCart();
-  const wide = useWindowDimensions().width >= 800;
+  const wide = useAppWidth() >= 800;
   const variantAttrs = product.attributes.filter((a) => a.has_variations);
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [variant, setVariant] = useState<Product>();
