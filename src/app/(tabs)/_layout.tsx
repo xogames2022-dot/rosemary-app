@@ -1,9 +1,15 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router/tabs';
-import { Text } from 'react-native';
+import { ComponentProps } from 'react';
 import { useCart } from '../../lib/cart';
-import { colors, config } from '../../lib/config';
+import { colors, fonts } from '../../lib/config';
 
-const icon = (glyph: string) => ({ color }: { color: import("react-native").ColorValue }) => <Text style={{ color, fontSize: 20 }}>{glyph}</Text>;
+type IconName = ComponentProps<typeof Ionicons>['name'];
+const icon =
+  (name: IconName, active: IconName) =>
+  ({ color, focused, size }: { color: import('react-native').ColorValue; focused: boolean; size: number }) => (
+    <Ionicons name={focused ? active : name} size={size - 2} color={color as string} />
+  );
 
 export default function TabsLayout() {
   const { count } = useCart();
@@ -11,16 +17,26 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.muted,
+        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         headerStyle: { backgroundColor: colors.bg },
-        headerTintColor: colors.primary,
+        headerShadowVisible: false,
+        headerTitleAlign: 'center',
+        headerTitleStyle: { fontFamily: fonts.serif, fontSize: 19, color: colors.text },
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: config.shopName, tabBarLabel: 'Shop', tabBarIcon: icon('🌿') }} />
-      <Tabs.Screen name="search" options={{ title: 'Suche', tabBarIcon: icon('🔍') }} />
+      <Tabs.Screen name="index" options={{ title: 'Shop', headerShown: false, tabBarIcon: icon('storefront-outline', 'storefront') }} />
+      <Tabs.Screen name="search" options={{ title: 'Suche', tabBarIcon: icon('search-outline', 'search') }} />
       <Tabs.Screen
         name="cart"
-        options={{ title: 'Warenkorb', tabBarIcon: icon('🛒'), tabBarBadge: count > 0 ? count : undefined }}
+        options={{
+          title: 'Warenkorb',
+          tabBarIcon: icon('bag-outline', 'bag'),
+          tabBarBadge: count > 0 ? count : undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.accent, color: '#fff', fontSize: 11 },
+        }}
       />
     </Tabs>
   );

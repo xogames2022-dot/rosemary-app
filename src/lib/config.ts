@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { Platform, useWindowDimensions } from 'react-native';
 
 type Extra = { shopUrl: string; shopName: string; language: string };
 const extra = (Constants.expoConfig?.extra ?? {}) as Partial<Extra>;
@@ -12,10 +13,30 @@ export const config: Extra = {
 
 export const colors = {
   primary: '#3F5F3A',
+  primaryDark: '#2E472B',
   accent: '#B5893B',
   bg: '#FAF7F2',
   card: '#FFFFFF',
-  text: '#222222',
-  muted: '#6B6B6B',
-  border: '#E6E0D6',
+  text: '#1F1F1C',
+  muted: '#76736C',
+  border: '#ECE6DB',
+  soft: '#F1ECE3',
 };
+
+export const fonts = {
+  serif: Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, "Times New Roman", serif' }),
+};
+
+export const shadow = Platform.select({
+  web: { boxShadow: '0 1px 2px rgba(31,31,28,0.04), 0 4px 16px rgba(31,31,28,0.06)' },
+  default: { shadowColor: '#1F1F1C', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+}) as object;
+
+export const MAX_WIDTH = 1200;
+
+/** Spaltenzahl für Produktraster je nach Bildschirmbreite. */
+export function useColumns() {
+  const { width } = useWindowDimensions();
+  const w = Math.min(width, MAX_WIDTH);
+  return w >= 1000 ? 4 : w >= 700 ? 3 : 2;
+}

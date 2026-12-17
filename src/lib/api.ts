@@ -1,7 +1,13 @@
+import { Platform } from 'react-native';
 import { config } from './config';
 
 // WooCommerce Store API (öffentlich, ohne API-Schlüssel): /wp-json/wc/store/v1
-const BASE = `${config.shopUrl}/wp-json/wc/store/v1`;
+// Im Browser blockiert der Shop direkte Anfragen von fremden Domains (CORS).
+// Die Web-Version fragt deshalb über den eigenen Server (/shop-api, siehe deploy/nginx.conf).
+const BASE =
+  Platform.OS === 'web' && process.env.EXPO_PUBLIC_DIRECT_API !== '1'
+    ? '/shop-api'
+    : `${config.shopUrl}/wp-json/wc/store/v1`;
 
 export type Image = { id: number; src: string; thumbnail: string; alt: string };
 export type Prices = {
@@ -34,8 +40,13 @@ export type Product = {
 async function get<T>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
   const qs = new URLSearchParams({ lang: config.language });
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') qs.set(k, String(v));
-  const res = await fetch(`${BASE}${path}?${qs}`);
-  if (!res.ok) throw new Error(`Shop nicht erreichbar (${res.status})`);
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}?${qs}`);
+  } catch {
+    throw new Error('Keine Verbindung zum Shop. Bitte prüfe deine Internetverbindung.');
+  }
+  if (!res.ok) throw new Error(`Der Shop ist gerade nicht erreichbar (Fehler ${res.status}).`);
   return res.json();
 }
 

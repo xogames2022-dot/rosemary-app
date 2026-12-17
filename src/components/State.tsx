@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../lib/config';
 
@@ -9,6 +10,7 @@ export const Loading = () => (
 
 export const ErrorView = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
   <View style={styles.center}>
+    <Ionicons name="cloud-offline-outline" size={40} color={colors.muted} />
     <Text style={styles.text}>{message}</Text>
     <Pressable onPress={onRetry} style={styles.btn}>
       <Text style={styles.btnText}>Erneut versuchen</Text>
@@ -16,9 +18,16 @@ export const ErrorView = ({ message, onRetry }: { message: string; onRetry: () =
   </View>
 );
 
+export const Empty = ({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: string }) => (
+  <View style={styles.center}>
+    <Ionicons name={icon} size={44} color={colors.border} />
+    <Text style={[styles.text, { color: colors.muted }]}>{text}</Text>
+  </View>
+);
+
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: colors.bg },
-  text: { color: colors.text, textAlign: 'center' },
-  btn: { backgroundColor: colors.primary, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14, backgroundColor: colors.bg, minHeight: 300 },
+  text: { color: colors.text, textAlign: 'center', fontSize: 15, maxWidth: 320 },
+  btn: { backgroundColor: colors.primary, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 10 },
   btnText: { color: '#fff', fontWeight: '600' },
 });

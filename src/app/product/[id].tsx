@@ -1,23 +1,25 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { ErrorView, Loading } from '../../components/State';
 import { Product, formatPrice, getProduct, priceLabel, stripHtml } from '../../lib/api';
 import { useCart } from '../../lib/cart';
-import { colors } from '../../lib/config';
+import { MAX_WIDTH, colors, fonts, shadow } from '../../lib/config';
 import { useAsync } from '../../lib/useAsync';
 
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: product, error, loading, reload } = useAsync(() => getProduct(Number(id)), [id]);
   if (loading && !product) return <Loading />;
-  if (error || !product) return <ErrorView message={error ?? 'Fehler'} onRetry={reload} />;
+  if (error || !product) return <ErrorView message={error ?? 'Unbekannter Fehler'} onRetry={reload} />;
   return <ProductDetail product={product} />;
 }
 
 function ProductDetail({ product }: { product: Product }) {
   const cart = useCart();
+  const wide = useWindowDimensions().width >= 800;
   const variantAttrs = product.attributes.filter((a) => a.has_variations);
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [variant, setVariant] = useState<Product>();
@@ -27,9 +29,7 @@ function ProductDetail({ product }: { product: Product }) {
   // Passende Variante zur Auswahl finden (leerer Wert = "beliebig")
   const variation = useMemo(() => {
     if (variantAttrs.length === 0 || Object.keys(selected).length < variantAttrs.length) return undefined;
-    return product.variations.find((v) =>
-      v.attributes.every((a) => !a.value || selected[a.name.toLowerCase()] === a.value),
-    );
+    return product.variations.find((v) => v.attributes.every((a) => !a.value || selected[a.name.toLowerCase()] === a.value));
   }, [selected, product, variantAttrs.length]);
 
   useEffect(() => {
@@ -44,42 +44,36 @@ function ProductDetail({ product }: { product: Product }) {
   const add = () => {
     const variantLabel = isVariable ? variantAttrs.map((a) => termName(a, selected[a.name.toLowerCase()])).join(', ') : undefined;
     cart.add(
-      {
-        productId: product.id,
-        variationId: variation?.id,
-        name: product.name,
-        variant: variantLabel,
-        price: Number(prices.price),
-        image: product.images[0]?.thumbnail,
-      },
+      { productId: product.id, variationId: variation?.id, name: product.name, variant: variantLabel, price: Number(prices.price), image: product.images[0]?.thumbnail },
       qty,
     );
     setAdded(true);
-    setTimeout(() => setAdded(false), 1500);
+    setTimeout(() => setAdded(false), 1800);
   };
+
+  const buttonLabel = !product.is_in_stock ? 'Ausverkauft' : added ? 'Im Warenkorb' : isVariable && !variant ? 'Bitte Größe wählen' : 'In den Warenkorb';
 
   return (
     <>
-      <Stack.Screen options={{ title: product.name }} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <Image source={product.images[0]?.src} style={styles.image} contentFit="cover" transition={150} />
-        <View style={styles.body}>
+      <Stack.Screen options={{ title: product.categories[0]?.name ?? '' }} />
+      <ScrollView contentContainerStyle={[styles.page, wide && styles.pageWide]}>
+        <View style={[styles.imageWrap, wide && { flex: 1 }]}>
+          <Image source={product.images[0]?.src} style={styles.image} contentFit="cover" transition={200} />
+        </View>
+        <View style={[styles.body, wide && { flex: 1, paddingTop: 0 }]}>
           <Text style={styles.cat}>{product.categories.map((c) => c.name).join(' · ')}</Text>
           <Text style={styles.name}>{product.name}</Text>
           <Text style={styles.price}>{variant ? formatPrice(prices.price, prices.currency_minor_unit) : priceLabel(prices)}</Text>
+          <Text style={styles.tax}>inkl. MwSt., zzgl. Versand</Text>
 
           {variantAttrs.map((attr) => (
-            <View key={attr.id} style={{ gap: 8 }}>
+            <View key={attr.id} style={{ gap: 10, marginTop: 8 }}>
               <Text style={styles.label}>{attr.name}</Text>
               <View style={styles.chips}>
                 {attr.terms.map((t) => {
                   const active = selected[attr.name.toLowerCase()] === t.slug;
                   return (
-                    <Pressable
-                      key={t.id}
-                      onPress={() => setSelected((s) => ({ ...s, [attr.name.toLowerCase()]: t.slug }))}
-                      style={[styles.chip, active && styles.chipActive]}
-                    >
+                    <Pressable key={t.id} onPress={() => setSelected((s) => ({ ...s, [attr.name.toLowerCase()]: t.slug }))} style={[styles.chip, active && styles.chipActive]}>
                       <Text style={[styles.chipText, active && { color: '#fff' }]}>{t.name}</Text>
                     </Pressable>
                   );
@@ -89,21 +83,27 @@ function ProductDetail({ product }: { product: Product }) {
           ))}
 
           <View style={styles.row}>
-            <Pressable style={styles.qtyBtn} onPress={() => setQty((q) => Math.max(1, q - 1))}>
-              <Text style={styles.qtyText}>−</Text>
-            </Pressable>
-            <Text style={styles.qty}>{qty}</Text>
-            <Pressable style={styles.qtyBtn} onPress={() => setQty((q) => q + 1)}>
-              <Text style={styles.qtyText}>+</Text>
-            </Pressable>
-            <Pressable disabled={!canAdd} onPress={add} style={[styles.addBtn, !canAdd && { opacity: 0.4 }]}>
-              <Text style={styles.addText}>
-                {!product.is_in_stock ? 'Ausverkauft' : added ? 'Hinzugefügt ✓' : isVariable && !variant ? 'Größe wählen' : 'In den Warenkorb'}
-              </Text>
+            <View style={styles.stepper}>
+              <Pressable style={styles.stepBtn} onPress={() => setQty((q) => Math.max(1, q - 1))} hitSlop={6}>
+                <Ionicons name="remove" size={18} color={colors.text} />
+              </Pressable>
+              <Text style={styles.qty}>{qty}</Text>
+              <Pressable style={styles.stepBtn} onPress={() => setQty((q) => q + 1)} hitSlop={6}>
+                <Ionicons name="add" size={18} color={colors.text} />
+              </Pressable>
+            </View>
+            <Pressable disabled={!canAdd} onPress={add} style={[styles.addBtn, !canAdd && styles.addBtnDisabled, added && { backgroundColor: colors.primaryDark }]}>
+              <Ionicons name={added ? 'checkmark' : 'bag-add-outline'} size={18} color={canAdd ? '#fff' : colors.muted} />
+              <Text style={[styles.addText, !canAdd && { color: colors.muted }]}>{buttonLabel}</Text>
             </Pressable>
           </View>
 
-          {!!product.description && <Text style={styles.desc}>{stripHtml(product.description)}</Text>}
+          {!!product.description && (
+            <View style={styles.descBox}>
+              <Text style={styles.descTitle}>Beschreibung</Text>
+              <Text style={styles.desc}>{stripHtml(product.description)}</Text>
+            </View>
+          )}
         </View>
       </ScrollView>
     </>
@@ -113,21 +113,28 @@ function ProductDetail({ product }: { product: Product }) {
 const termName = (attr: Product['attributes'][number], slug?: string) => attr.terms.find((t) => t.slug === slug)?.name ?? slug ?? '';
 
 const styles = StyleSheet.create({
-  image: { width: '100%', aspectRatio: 1, backgroundColor: colors.border },
-  body: { padding: 16, gap: 14 },
-  cat: { fontSize: 12, color: colors.muted, textTransform: 'uppercase' },
-  name: { fontSize: 22, fontWeight: '700', color: colors.text },
-  price: { fontSize: 20, fontWeight: '700', color: colors.primary },
-  label: { fontWeight: '600', color: colors.text },
+  page: { paddingBottom: 48, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },
+  pageWide: { flexDirection: 'row', gap: 40, padding: 32, alignItems: 'flex-start' },
+  imageWrap: { backgroundColor: colors.soft, borderRadius: 0, overflow: 'hidden' },
+  image: { width: '100%', aspectRatio: 1 },
+  body: { padding: 20, gap: 6 },
+  cat: { fontSize: 12, color: colors.accent, textTransform: 'uppercase', letterSpacing: 1, fontWeight: '600' },
+  name: { fontSize: 28, fontFamily: fonts.serif, color: colors.text, lineHeight: 34 },
+  price: { fontSize: 22, fontWeight: '700', color: colors.primary, marginTop: 6 },
+  tax: { fontSize: 12, color: colors.muted },
+  label: { fontWeight: '700', color: colors.text, fontSize: 14 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: colors.primary },
-  chipActive: { backgroundColor: colors.primary },
-  chipText: { color: colors.primary, fontWeight: '600' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  qtyBtn: { width: 40, height: 44, borderRadius: 8, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },
-  qtyText: { fontSize: 20, color: colors.text },
-  qty: { minWidth: 24, textAlign: 'center', fontSize: 16, fontWeight: '600' },
-  addBtn: { flex: 1, height: 44, borderRadius: 8, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  addText: { color: '#fff', fontWeight: '700' },
-  desc: { color: colors.text, lineHeight: 21 },
+  chip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipText: { color: colors.text, fontWeight: '600' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20 },
+  stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, backgroundColor: colors.card, height: 52, paddingHorizontal: 6, ...shadow },
+  stepBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  qty: { minWidth: 28, textAlign: 'center', fontSize: 16, fontWeight: '700', color: colors.text },
+  addBtn: { flex: 1, height: 52, borderRadius: 12, backgroundColor: colors.primary, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  addBtnDisabled: { backgroundColor: colors.soft },
+  addText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  descBox: { marginTop: 28, paddingTop: 20, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, gap: 10 },
+  descTitle: { fontFamily: fonts.serif, fontSize: 20, color: colors.text },
+  desc: { color: colors.text, lineHeight: 23, fontSize: 15 },
 });

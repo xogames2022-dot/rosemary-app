@@ -1,7 +1,9 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ProductList } from '../../components/ProductList';
-import { colors } from '../../lib/config';
+import { Empty } from '../../components/State';
+import { MAX_WIDTH, colors, shadow } from '../../lib/config';
 
 export default function SearchScreen() {
   const [text, setText] = useState('');
@@ -13,20 +15,32 @@ export default function SearchScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <TextInput
-        value={text}
-        onChangeText={setText}
-        placeholder="Gewürz, Kräuter, Nüsse …"
-        placeholderTextColor={colors.muted}
-        style={styles.input}
-        autoCorrect={false}
-        returnKeyType="search"
-      />
-      {query.length >= 2 && <ProductList search={query} />}
+      <View style={styles.wrap}>
+      <View style={styles.box}>
+        <Ionicons name="search-outline" size={20} color={colors.muted} />
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder="Gewürze, Kräuter, Nüsse suchen"
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+        {!!text && (
+          <Pressable onPress={() => setText('')} hitSlop={10}>
+            <Ionicons name="close-circle" size={18} color={colors.muted} />
+          </Pressable>
+        )}
+      </View>
+      </View>
+      {query.length >= 2 ? <ProductList search={query} /> : <Empty icon="leaf-outline" text="Wonach suchst du? Zum Beispiel Kurkuma, Za'atar oder Cashew." />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  input: { margin: 16, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, fontSize: 16 },
+  wrap: { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', padding: 16 },
+  box: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.card, ...shadow },
+  input: { flex: 1, paddingVertical: 14, fontSize: 16, color: colors.text, outlineStyle: 'none' } as object,
 });
