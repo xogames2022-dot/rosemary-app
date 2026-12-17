@@ -26,8 +26,7 @@ export default function Home() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={styles.topbar}>
-        <Text style={styles.brand}>ROSEMARY</Text>
-        <Text style={styles.brandSub}>GEWÜRZE · GELSENKIRCHEN</Text>
+        <Image source={require('../../../assets/logo.png')} style={styles.logo} contentFit="contain" accessibilityLabel="Rosemary Gewürze" />
       </View>
 
       {loading && !data ? (
@@ -95,9 +94,8 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  topbar: { alignItems: 'center', paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  brand: { fontFamily: fonts.serif, fontSize: 22, letterSpacing: 4, color: colors.primary },
-  brandSub: { fontSize: 9, letterSpacing: 2, color: colors.accent, marginTop: 2, fontWeight: '600' },
+  topbar: { alignItems: 'center', paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  logo: { width: 96, height: 54 }, // Logo 480×271
   page: { padding: 8, paddingBottom: 40, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },
   hero: { margin: 8, padding: 28, borderRadius: 18, backgroundColor: colors.primary, gap: 10 },
   heroKicker: { color: colors.accent, fontSize: 12, fontWeight: '700', letterSpacing: 2 },
