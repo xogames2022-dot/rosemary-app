@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "Rosemary",
+    "slug": "rosemary-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "de.rosemaryshop.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "de.rosemaryshop.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "Rosemary Gew\u00fcrze"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-image"
+    ],
+    "scheme": "rosemary",
+    "extra": {
+      "shopUrl": "https://rosemaryshop.de",
+      "shopName": "Rosemary Gew\u00fcrze",
+      "language": "de"
+    }
+  }
+}
