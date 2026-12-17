@@ -68,8 +68,12 @@ export function useCart() {
   return ctx;
 }
 
-/** URLs, die den Warenkorb im Shop befüllen (WooCommerce ?add-to-cart), danach die Kasse. */
-export function checkoutUrls(items: CartItem[]) {
-  const adds = items.map((i) => `${config.shopUrl}/?add-to-cart=${i.variationId ?? i.productId}&quantity=${i.quantity}`);
-  return { adds, checkout: `${config.shopUrl}/checkout/` };
+/**
+ * Kassen-Link des Shops (WooCommerce „Shareable Checkout URL“):
+ * /checkout-link/?products=ID:Menge,ID:Menge ersetzt den Shop-Warenkorb in einem Schritt
+ * durch genau diese Artikel und leitet zur Kasse weiter. Bei Varianten wird die Varianten-ID übergeben.
+ */
+export function checkoutUrl(items: CartItem[]) {
+  const products = items.map((i) => `${i.variationId ?? i.productId}:${i.quantity}`).join(',');
+  return `${config.shopUrl}/checkout-link/?products=${products}`;
 }
