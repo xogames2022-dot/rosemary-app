@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router/tabs';
 import { ComponentProps } from 'react';
 import { Platform } from 'react-native';
 import { useCart } from '../../lib/cart';
+import { useI18n } from '../../lib/i18n';
 import { colors, fonts } from '../../lib/config';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -14,12 +15,13 @@ const icon =
 
 export default function TabsLayout() {
   const { count } = useCart();
+  const { t } = useI18n();
   return (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, ...(Platform.OS === 'web' && { height: 64, paddingTop: 6, paddingBottom: 10 }) },
+        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, ...(Platform.OS === 'web' && { height: 68, paddingTop: 6, paddingBottom: 14 }) },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         headerStyle: { backgroundColor: colors.bg },
         headerShadowVisible: false,
@@ -28,12 +30,12 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Shop', headerShown: false, tabBarIcon: icon('storefront-outline', 'storefront') }} />
-      <Tabs.Screen name="search" options={{ title: 'Suche', tabBarIcon: icon('search-outline', 'search') }} />
+      <Tabs.Screen name="index" options={{ title: t.tabShop, headerShown: false, tabBarIcon: icon('storefront-outline', 'storefront') }} />
+      <Tabs.Screen name="search" options={{ title: t.tabSearch, tabBarIcon: icon('search-outline', 'search') }} />
       <Tabs.Screen
         name="cart"
         options={{
-          title: 'Warenkorb',
+          title: t.tabCart,
           tabBarIcon: icon('bag-outline', 'bag'),
           tabBarBadge: count > 0 ? count : undefined,
           tabBarBadgeStyle: { backgroundColor: colors.accent, color: '#fff', fontSize: 11 },

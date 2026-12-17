@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { WebView, WebViewNavigation } from 'react-native-webview';
 import { checkoutUrl, useCart } from '../lib/cart';
-import { colors } from '../lib/config';
+import { colors, config } from '../lib/config';
+import { useI18n } from '../lib/i18n';
 
 /**
  * Kasse über die echte Shop-Kasse (Zahlung, Versand, Rechtstexte bleiben im Shop).
@@ -11,10 +12,18 @@ import { colors } from '../lib/config';
  */
 export default function Checkout() {
   const cart = useCart();
-  const [uri] = useState(() => checkoutUrl(cart.items));
+  const { lang } = useI18n();
+  const [uri, setUri] = useState(() => checkoutUrl(cart.items));
   const [loading, setLoading] = useState(true);
 
   const onNav = (nav: WebViewNavigation) => {
+    // Der Kassen-Link landet immer auf der deutschen Kasse. Der Warenkorb liegt dann im Shop-Cookie,
+    // also für Englisch/Arabisch einfach auf die Kasse in der richtigen Sprache wechseln.
+    const dePath = config.checkoutPaths.de;
+    if (lang !== 'de' && nav.url.includes(dePath) && !nav.url.includes('order-received')) {
+      setUri(`${config.shopUrl}${config.checkoutPaths[lang]}`);
+      return;
+    }
     if (/order-received/.test(nav.url)) {
       cart.clear();
       setTimeout(() => router.dismissTo('/'), 6000);

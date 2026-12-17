@@ -33,7 +33,11 @@
     "extra": {
       "shopUrl": "https://rosemaryshop.de",
       "shopName": "Rosemary Gew\u00fcrze",
-      "language": "de"
+      "checkoutPaths": {
+        "de": "/checkout-de/",
+        "en": "/en/checkout/",
+        "ar": "/ar/checkout-ar/"
+      }
     }
   }
 }

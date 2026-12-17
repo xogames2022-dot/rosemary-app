@@ -4,21 +4,24 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, Loading } from '../../components/State';
-import { Product, formatPrice, getProduct, priceLabel, stripHtml } from '../../lib/api';
+import { Product, decode, formatPrice, getProduct, priceLabel, stripHtml } from '../../lib/api';
 import { useCart } from '../../lib/cart';
 import { MAX_WIDTH, colors, fonts, shadow, useAppWidth } from '../../lib/config';
+import { useI18n } from '../../lib/i18n';
 import { useAsync } from '../../lib/useAsync';
 
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { t } = useI18n();
   const { data: product, error, loading, reload } = useAsync(() => getProduct(Number(id)), [id]);
   if (loading && !product) return <Loading />;
-  if (error || !product) return <ErrorView message={error ?? 'Unbekannter Fehler'} onRetry={reload} />;
+  if (error || !product) return <ErrorView message={error ?? t.errorUnknown} onRetry={reload} />;
   return <ProductDetail product={product} />;
 }
 
 function ProductDetail({ product }: { product: Product }) {
   const cart = useCart();
+  const { t, rtl } = useI18n();
   const wide = useAppWidth() >= 800;
   const variantAttrs = product.attributes.filter((a) => a.has_variations);
   const [selected, setSelected] = useState<Record<string, string>>({});
@@ -44,31 +47,31 @@ function ProductDetail({ product }: { product: Product }) {
   const add = () => {
     const variantLabel = isVariable ? variantAttrs.map((a) => termName(a, selected[a.name.toLowerCase()])).join(', ') : undefined;
     cart.add(
-      { productId: product.id, variationId: variation?.id, name: product.name, variant: variantLabel, price: Number(prices.price), image: product.images[0]?.thumbnail },
+      { productId: product.id, variationId: variation?.id, name: decode(product.name), variant: variantLabel, price: Number(prices.price), image: product.images[0]?.thumbnail },
       qty,
     );
     setAdded(true);
     setTimeout(() => setAdded(false), 1800);
   };
 
-  const buttonLabel = !product.is_in_stock ? 'Ausverkauft' : added ? 'Im Warenkorb' : isVariable && !variant ? 'Bitte Größe wählen' : 'In den Warenkorb';
+  const buttonLabel = !product.is_in_stock ? t.soldOut : added ? t.inCart : isVariable && !variant ? t.chooseSize : t.addToCart;
 
   return (
     <>
-      <Stack.Screen options={{ title: product.categories[0]?.name ?? '' }} />
+      <Stack.Screen options={{ title: decode(product.categories[0]?.name ?? '') }} />
       <ScrollView contentContainerStyle={[styles.page, wide && styles.pageWide]}>
         <View style={[styles.imageWrap, wide && { flex: 1 }]}>
           <Image source={product.images[0]?.src} style={styles.image} contentFit="cover" transition={200} />
         </View>
         <View style={[styles.body, wide && { flex: 1, paddingTop: 0 }]}>
-          <Text style={styles.cat}>{product.categories.map((c) => c.name).join(' · ')}</Text>
-          <Text style={styles.name}>{product.name}</Text>
-          <Text style={styles.price}>{variant ? formatPrice(prices.price, prices.currency_minor_unit) : priceLabel(prices)}</Text>
-          <Text style={styles.tax}>inkl. MwSt., zzgl. Versand</Text>
+          <Text style={styles.cat}>{product.categories.map((c) => decode(c.name)).join(' · ')}</Text>
+          <Text style={styles.name}>{decode(product.name)}</Text>
+          <Text style={[styles.price, { textAlign: rtl ? 'right' : 'left' }]}>{variant ? formatPrice(prices.price, prices.currency_minor_unit) : priceLabel(prices)}</Text>
+          <Text style={styles.tax}>{t.inclTax}</Text>
 
           {variantAttrs.map((attr) => (
             <View key={attr.id} style={{ gap: 10, marginTop: 8 }}>
-              <Text style={styles.label}>{attr.name}</Text>
+              <Text style={styles.label}>{attr.name === 'Gewicht' ? t.weight : attr.name}</Text>
               <View style={styles.chips}>
                 {attr.terms.map((t) => {
                   const active = selected[attr.name.toLowerCase()] === t.slug;
@@ -100,7 +103,7 @@ function ProductDetail({ product }: { product: Product }) {
 
           {!!product.description && (
             <View style={styles.descBox}>
-              <Text style={styles.descTitle}>Beschreibung</Text>
+              <Text style={styles.descTitle}>{t.description}</Text>
               <Text style={styles.desc}>{stripHtml(product.description)}</Text>
             </View>
           )}

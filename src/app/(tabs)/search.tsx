@@ -4,8 +4,10 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ProductList } from '../../components/ProductList';
 import { Empty } from '../../components/State';
 import { MAX_WIDTH, colors, shadow } from '../../lib/config';
+import { useI18n } from '../../lib/i18n';
 
 export default function SearchScreen() {
+  const { t, rtl } = useI18n();
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   useEffect(() => {
@@ -21,9 +23,9 @@ export default function SearchScreen() {
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder="Gewürze, Kräuter, Nüsse suchen"
+          placeholder={t.searchPlaceholder}
           placeholderTextColor={colors.muted}
-          style={styles.input}
+          style={[styles.input, { textAlign: rtl ? 'right' : 'left' }]}
           autoCorrect={false}
           returnKeyType="search"
         />
@@ -34,7 +36,7 @@ export default function SearchScreen() {
         )}
       </View>
       </View>
-      {query.length >= 2 ? <ProductList search={query} /> : <Empty icon="leaf-outline" text="Wonach suchst du? Zum Beispiel Kurkuma, Za'atar oder Cashew." />}
+      {query.length >= 2 ? <ProductList search={query} /> : <Empty icon="leaf-outline" text={t.searchHint} />}
     </View>
   );
 }

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../lib/config';
+import { useI18n } from '../lib/i18n';
 
 export const Loading = () => (
   <View style={styles.center}>
@@ -9,14 +10,21 @@ export const Loading = () => (
 );
 
 export const ErrorView = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
+  <ErrorInner message={message} onRetry={onRetry} />
+);
+
+function ErrorInner({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useI18n();
+  return (
   <View style={styles.center}>
     <Ionicons name="cloud-offline-outline" size={40} color={colors.muted} />
     <Text style={styles.text}>{message}</Text>
     <Pressable onPress={onRetry} style={styles.btn}>
-      <Text style={styles.btnText}>Erneut versuchen</Text>
+      <Text style={styles.btnText}>{t.retry}</Text>
     </Pressable>
   </View>
-);
+  );
+}
 
 export const Empty = ({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: string }) => (
   <View style={styles.center}>

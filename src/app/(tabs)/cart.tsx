@@ -5,13 +5,15 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Empty } from '../../components/State';
 import { formatPrice } from '../../lib/api';
 import { useCart } from '../../lib/cart';
-import { MAX_WIDTH, colors, fonts, shadow } from '../../lib/config';
+import { colors, fonts, shadow } from '../../lib/config';
+import { useI18n } from '../../lib/i18n';
 
 const FREE_SHIPPING = 1000; // 10 € in Cent
 
 export default function CartScreen() {
   const { items, total, setQuantity } = useCart();
-  if (items.length === 0) return <Empty icon="bag-outline" text="Dein Warenkorb ist noch leer." />;
+  const { t } = useI18n();
+  if (items.length === 0) return <Empty icon="bag-outline" text={t.cartEmpty} />;
   const missing = FREE_SHIPPING - total;
 
   return (
@@ -24,7 +26,7 @@ export default function CartScreen() {
           <View style={styles.ship}>
             <Ionicons name="car-outline" size={18} color={colors.primary} />
             <Text style={styles.shipText}>
-              {missing > 0 ? `Noch ${formatPrice(missing)} bis zum kostenlosen Versand` : 'Dein Versand ist kostenlos'}
+              {missing > 0 ? t.freeShippingMissing(formatPrice(missing)) : t.freeShipping}
             </Text>
           </View>
         }
@@ -53,14 +55,14 @@ export default function CartScreen() {
       <View style={styles.footerWrap}>
         <View style={styles.footer}>
           <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Zwischensumme</Text>
+            <Text style={styles.totalLabel}>{t.subtotal}</Text>
             <Text style={styles.total}>{formatPrice(total)}</Text>
           </View>
-          <Text style={styles.hint}>inkl. MwSt., Versand wird an der Kasse berechnet</Text>
+          <Text style={styles.hint}>{t.shippingAtCheckout}</Text>
           <Link href="/checkout" asChild>
             <Pressable style={styles.btn}>
               <Ionicons name="lock-closed-outline" size={16} color="#fff" />
-              <Text style={styles.btnText}>Sicher zur Kasse</Text>
+              <Text style={styles.btnText}>{t.toCheckout}</Text>
             </Pressable>
           </Link>
         </View>

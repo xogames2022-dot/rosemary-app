@@ -1,10 +1,12 @@
 import { Image } from 'expo-image';
 import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Product, priceLabel } from '../lib/api';
+import { Product, decode, priceLabel } from '../lib/api';
 import { colors, fonts, shadow } from '../lib/config';
+import { useI18n } from '../lib/i18n';
 
 export function ProductCard({ product }: { product: Product }) {
+  const { t, rtl } = useI18n();
   const variable = product.attributes.some((a) => a.has_variations);
   return (
     <Link href={{ pathname: '/product/[id]', params: { id: product.id } }} asChild>
@@ -13,20 +15,20 @@ export function ProductCard({ product }: { product: Product }) {
           <Image source={product.images[0]?.thumbnail} style={styles.image} contentFit="cover" transition={200} />
           {!product.is_in_stock && (
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>Ausverkauft</Text>
+              <Text style={styles.badgeText}>{t.soldOut}</Text>
             </View>
           )}
         </View>
         <View style={styles.body}>
           <Text style={styles.cat} numberOfLines={1}>
-            {product.categories[0]?.name}
+            {decode(product.categories[0]?.name ?? '')}
           </Text>
           <Text style={styles.name} numberOfLines={2}>
-            {product.name}
+            {decode(product.name)}
           </Text>
           <View style={styles.footer}>
-            <Text style={styles.price}>{priceLabel(product.prices)}</Text>
-            {variable && <Text style={styles.sizes}>Mehrere Größen</Text>}
+            <Text style={[styles.price, { textAlign: rtl ? 'right' : 'left' }]}>{priceLabel(product.prices)}</Text>
+            {variable && <Text style={styles.sizes}>{t.multipleSizes}</Text>}
           </View>
         </View>
       </Pressable>

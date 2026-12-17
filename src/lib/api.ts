@@ -1,5 +1,7 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { config } from './config';
+import { Lang, currentLang, dictionaries, numberLocale } from './i18n';
 
 // WooCommerce Store API (öffentlich, ohne API-Schlüssel): /wp-json/wc/store/v1
 // Im Browser blockiert der Shop direkte Anfragen von fremden Domains (CORS).
@@ -19,17 +21,16 @@ export type Prices = {
   price_range: { min_amount: string; max_amount: string } | null;
 };
 export type Category = { id: number; name: string; slug: string; count: number; image: Image | null; parent: number };
-export type Attribute = { id: number; name: string; taxonomy: string; has_variations: boolean; terms: { id: number; name: string; slug: string }[] };
+export type Attribute = { id: number; name: string; taxonomy: string | null; has_variations: boolean; terms: { id: number; name: string; slug: string }[] };
 export type Variation = { id: number; attributes: { name: string; value: string }[] };
 export type Product = {
   id: number;
   name: string;
   type: string;
   permalink: string;
-  description: string;
-  short_description: string;
+  description?: string;
   images: Image[];
-  categories: { id: number; name: string; slug: string }[];
+  categories: { id: number; name: string; slug: string; link?: string }[];
   prices: Prices;
   attributes: Attribute[];
   variations: Variation[];
@@ -37,64 +38,128 @@ export type Product = {
   is_purchasable: boolean;
 };
 
-async function get<T>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
-  const qs = new URLSearchParams({ lang: config.language });
-  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') qs.set(k, String(v));
+async function request<T>(path: string, params: Record<string, string | number> = {}): Promise<{ data: T; headers: Headers }> {
+  const qs = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
+  const t = dictionaries[currentLang];
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}?${qs}`);
   } catch {
-    throw new Error('Keine Verbindung zum Shop. Bitte prüfe deine Internetverbindung.');
+    throw new Error(t.errorOffline);
   }
-  if (!res.ok) throw new Error(`Der Shop ist gerade nicht erreichbar (Fehler ${res.status}).`);
-  return res.json();
+  if (!res.ok) throw new Error(t.errorShop(res.status));
+  return { data: await res.json(), headers: res.headers };
 }
 
-// Der Shop ist mehrsprachig. Übersetzte Einträge liegen unter /<sprache>/… und werden ausgefiltert.
-const otherLang = (url: string) => {
-  const m = url.replace(config.shopUrl, '').match(/^\/([a-z]{2})\//);
-  return !!m && m[1] !== config.language;
-};
+/** Sprache eines Shop-Links: /en/… = Englisch, /ar/… = Arabisch, sonst Deutsch. */
+export function langOf(url: string): Lang {
+  const m = url.replace(config.shopUrl, '').match(/^\/(en|ar)\//);
+  return (m?.[1] as Lang) ?? 'de';
+}
 
-export const getCategories = async () =>
-  (await get<(Category & { link?: string })[]>('/products/categories', { per_page: 100 })).filter(
-    (c) => c.count > 0 && c.parent === 0 && !otherLang(c.link ?? ''),
-  );
+// ---------- Katalog ----------
+// Die Store API filtert nicht nach Sprache, sie liefert alle Übersetzungen gemischt.
+// Darum lädt die App den ganzen Katalog (ca. 400 Einträge) einmal, merkt ihn sich 30 Minuten
+// und filtert Sprache, Kategorie und Suche selbst. Danach ist alles sofort da.
+const LIST_FIELDS = 'id,name,type,permalink,images,categories,prices,attributes,variations,is_in_stock,is_purchasable';
+const CACHE_KEY = 'catalog-v1';
+const CACHE_TTL = 30 * 60 * 1000;
 
-export const getProducts = async (opts: { category?: number; search?: string; page?: number; perPage?: number; orderby?: string }) =>
-  (
-    await get<Product[]>('/products', {
-      category: opts.category,
-      search: opts.search,
-      page: opts.page ?? 1,
-      per_page: opts.perPage ?? 20,
-      orderby: opts.orderby,
-      order: opts.orderby === 'date' ? 'desc' : undefined,
+export type Catalog = { products: Product[]; categories: (Category & { lang: Lang })[]; loadedAt: number };
+let memory: Catalog | undefined;
+let inflight: Promise<Catalog> | undefined;
+
+async function fetchCatalog(): Promise<Catalog> {
+  const page = (p: number) => request<Product[]>('/products', { per_page: 100, page: p, _fields: LIST_FIELDS });
+  const first = await page(1);
+  const pages = Number(first.headers.get('X-WP-TotalPages') ?? 1);
+  const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => page(i + 2).then((r) => r.data)));
+  const products = [first.data, ...rest].flat();
+
+  // Sprache der Kategorien aus den Kategorie-Links der Produkte ableiten
+  const catLang = new Map<number, Lang>();
+  for (const p of products) for (const c of p.categories) if (c.link) catLang.set(c.id, langOf(c.link));
+  const { data: cats } = await request<Category[]>('/products/categories', { per_page: 100 });
+  const categories = cats
+    .filter((c) => c.count > 0 && c.parent === 0 && catLang.has(c.id))
+    .map((c) => ({ ...c, name: decode(c.name), lang: catLang.get(c.id)! }));
+
+  return { products, categories, loadedAt: Date.now() };
+}
+
+/** Katalog aus Speicher/Cache, sonst neu laden. Bei abgelaufenem Cache wird im Hintergrund aktualisiert. */
+export async function getCatalog(force = false): Promise<Catalog> {
+  if (!memory && !force) {
+    try {
+      const raw = await AsyncStorage.getItem(CACHE_KEY);
+      if (raw) memory = JSON.parse(raw);
+    } catch {}
+  }
+  const fresh = memory && Date.now() - memory.loadedAt < CACHE_TTL;
+  if (memory && !force) {
+    if (!fresh) refresh().catch(() => {});
+    return memory;
+  }
+  return refresh();
+}
+
+function refresh() {
+  inflight ??= fetchCatalog()
+    .then((c) => {
+      memory = c;
+      AsyncStorage.setItem(CACHE_KEY, JSON.stringify(c)).catch(() => {});
+      return c;
     })
-  ).filter((p) => !otherLang(p.permalink));
+    .finally(() => (inflight = undefined));
+  return inflight;
+}
 
-export const getProduct = (id: number) => get<Product>(`/products/${id}`);
+const norm = (s: string) => s.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
+export function filterProducts(catalog: Catalog, lang: Lang, opts: { category?: number; search?: string } = {}) {
+  const q = opts.search ? norm(opts.search) : '';
+  return catalog.products
+    .filter(
+      (p) =>
+        langOf(p.permalink) === lang &&
+        (!opts.category || p.categories.some((c) => c.id === opts.category)) &&
+        (!q || norm(decode(p.name)).includes(q) || p.categories.some((c) => norm(decode(c.name)).includes(q))),
+    )
+    .sort((a, b) => b.id - a.id);
+}
+
+/** Einzelnes Produkt (oder Variante) live aus dem Shop, mit Beschreibung und aktuellem Preis. */
+export const getProduct = async (id: number) => (await request<Product>(`/products/${id}`)).data;
+
+// ---------- Formatierung ----------
 export function formatPrice(amount: string | number, minor = 2) {
   const value = Number(amount) / 10 ** minor;
-  return value.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+  // LTR-Isolation, damit Preise in arabischem Text nicht umsortiert werden
+  return `\u2066${value.toLocaleString(numberLocale[currentLang], { style: 'currency', currency: 'EUR' })}\u2069`;
 }
 
 export function priceLabel(p: Prices) {
   const r = p.price_range;
   if (r && r.min_amount !== r.max_amount)
-    return `${formatPrice(r.min_amount, p.currency_minor_unit)} – ${formatPrice(r.max_amount, p.currency_minor_unit)}`;
+    // In LTR-Isolation, damit „von – bis“ auch im Arabischen nicht vertauscht wird
+    return `\u2066${formatPrice(r.min_amount, p.currency_minor_unit)} – ${formatPrice(r.max_amount, p.currency_minor_unit)}\u2069`;
   return formatPrice(p.price, p.currency_minor_unit);
 }
 
-export const stripHtml = (html: string) =>
-  html
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(br|\/p|\/h\d|\/li)\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
+export const decode = (s: string) =>
+  s
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
     .replace(/&#8211;/g, '–')
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+
+export const stripHtml = (html: string) =>
+  decode(
+    html
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<(br|\/p|\/h\d|\/li)\s*\/?>/gi, '\n')
+      .replace(/<[^>]+>/g, ''),
+  )
     .replace(/\n{3,}/g, '\n\n')
     .trim();
