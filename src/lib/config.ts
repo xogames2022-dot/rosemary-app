@@ -1,13 +1,14 @@
 import Constants from 'expo-constants';
 import { Platform, useWindowDimensions } from 'react-native';
 
-type Extra = { shopUrl: string; shopName: string; checkoutPaths: Record<'de' | 'en' | 'ar', string> };
+type Extra = { shopUrl: string; shopName: string; logoUrl: string; checkoutPaths: Record<'de' | 'en' | 'ar', string> };
 const extra = (Constants.expoConfig?.extra ?? {}) as Partial<Extra>;
 
 /** Shop-Einstellungen aus app.json → expo.extra. Für einen anderen Shop nur dort ändern. */
 export const config: Extra = {
   shopUrl: (extra.shopUrl ?? 'https://rosemaryshop.de').replace(/\/$/, ''),
   shopName: extra.shopName ?? 'Shop',
+  logoUrl: extra.logoUrl ?? '',
   checkoutPaths: extra.checkoutPaths ?? { de: '/checkout/', en: '/en/checkout/', ar: '/ar/checkout/' },
 };
 
@@ -33,16 +34,10 @@ export const shadow = Platform.select({
 }) as object;
 
 export const MAX_WIDTH = 1200;
-/** Im Browser wird die App immer im Handyformat angezeigt. */
-export const PHONE_WIDTH = 430;
+/** Breite des Fensters (Handy, Tablet, Laptop). */
+export const useAppWidth = () => useWindowDimensions().width;
 
-/** Tatsächliche Breite der App (im Browser höchstens Handybreite). */
-export function useAppWidth() {
-  const { width } = useWindowDimensions();
-  return Platform.OS === 'web' ? Math.min(width, PHONE_WIDTH) : width;
-}
-
-/** Spaltenzahl für Produktraster je nach Breite (Tablets bekommen mehr Spalten). */
+/** Spaltenzahl für Produktraster: Handy 2, Tablet 3, Laptop 4. */
 export function useColumns() {
   const w = Math.min(useAppWidth(), MAX_WIDTH);
   return w >= 1000 ? 4 : w >= 700 ? 3 : 2;

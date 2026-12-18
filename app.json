@@ -37,7 +37,8 @@
         "de": "/checkout-de/",
         "en": "/en/checkout/",
         "ar": "/ar/checkout-ar/"
-      }
+      },
+      "logoUrl": "https://rosemaryshop.de/wp-content/uploads/2026/10/rosemary-logo.png"
     }
   }
 }

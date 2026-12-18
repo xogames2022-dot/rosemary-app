@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProductCard } from '../../components/ProductCard';
 import { ErrorView, Loading } from '../../components/State';
 import { filterProducts, getCatalog } from '../../lib/api';
-import { MAX_WIDTH, colors, fonts, shadow, useColumns } from '../../lib/config';
+import { MAX_WIDTH, colors, config, fonts, shadow, useAppWidth, useColumns } from '../../lib/config';
 import { LANGS, useI18n } from '../../lib/i18n';
 import { useAsync } from '../../lib/useAsync';
 
@@ -14,6 +14,8 @@ const USP_ICONS = ['car-outline', 'leaf-outline', 'restaurant-outline'] as const
 
 export default function Home() {
   const columns = useColumns();
+  const width = useAppWidth();
+  const catColumns = width >= 1000 ? 6 : width >= 700 ? 3 : 2;
   const { t, lang, rtl, setLang } = useI18n();
   const { data: catalog, error, loading, reload } = useAsync(() => getCatalog(), []);
   const categories = catalog?.categories.filter((c) => c.lang === lang) ?? [];
@@ -27,7 +29,7 @@ export default function Home() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={styles.topbar}>
-        <Image source={require('../../../assets/logo.png')} style={styles.logo} contentFit="contain" accessibilityLabel="Rosemary" />
+        <Image source={{ uri: config.logoUrl }} style={styles.logo} contentFit="contain" accessibilityLabel="Rosemary" />
         <View style={styles.langs}>
           {LANGS.map((l) => (
             <Pressable key={l.code} onPress={() => setLang(l.code)} style={[styles.langBtn, lang === l.code && styles.langBtnActive]} hitSlop={4}>
@@ -43,9 +45,9 @@ export default function Home() {
         <ErrorView message={error ?? t.errorUnknown} onRetry={reload} />
       ) : (
         <ScrollView contentContainerStyle={styles.page}>
-          <View style={styles.hero}>
+          <View style={[styles.hero, width >= 700 && { padding: 48 }]}>
             <Text style={styles.heroKicker}>{t.heroKicker}</Text>
-            <Text style={styles.heroTitle}>{t.heroTitle}</Text>
+            <Text style={[styles.heroTitle, width >= 700 && { fontSize: 40, lineHeight: 48 }]}>{t.heroTitle}</Text>
             <Text style={styles.heroText}>{t.heroText}</Text>
             {categories[0] && (
               <Link href={{ pathname: '/category/[id]', params: { id: categories[0].id, name: categories[0].name } }} asChild>
@@ -74,9 +76,9 @@ export default function Home() {
           <Text style={styles.h2}>{t.categories}</Text>
           <View style={styles.grid}>
             {categories.map((c) => (
-              <View key={c.id} style={{ width: `${100 / (columns === 2 ? 2 : 3)}%` }}>
+              <View key={c.id} style={{ width: `${100 / catColumns}%` }}>
                 <Link href={{ pathname: '/category/[id]', params: { id: c.id, name: c.name } }} asChild>
-                  <Pressable style={styles.cat}>
+                  <Pressable style={StyleSheet.flatten([styles.cat, { aspectRatio: catColumns === 6 ? 1 : 1.6 }])}>
                     <Image source={c.image?.src} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
                     <View style={styles.catShade} />
                     <Text style={styles.catName}>{c.name}</Text>
