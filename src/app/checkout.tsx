@@ -10,6 +10,12 @@ import { useI18n } from '../lib/i18n';
  * Kasse über die echte Shop-Kasse (Zahlung, Versand, Rechtstexte bleiben im Shop).
  * Ein einziger Kassen-Link legt alle Artikel mit Menge in den Shop-Warenkorb und öffnet die Kasse.
  */
+// Der Shop-Kopf mit Logo ist auf der Kasse „sticky“ und wandert beim Scrollen mit.
+// In der App bleibt er nur oben auf der Seite stehen.
+const SHOP_CSS = `#masthead, .site-header, .ast-mobile-header-wrap { position: relative !important; top: auto !important; }`;
+const INJECT = `(function(){var s=document.createElement('style');s.textContent=${JSON.stringify(SHOP_CSS)};
+(document.head||document.documentElement).appendChild(s);})();true;`;
+
 export default function Checkout() {
   const cart = useCart();
   const { lang } = useI18n();
@@ -32,7 +38,11 @@ export default function Checkout() {
 
   return (
     <View style={{ flex: 1 }}>
-      <WebView source={{ uri }} onLoadEnd={() => setLoading(false)} onNavigationStateChange={onNav} sharedCookiesEnabled />
+      <WebView
+        source={{ uri }}
+        injectedJavaScriptBeforeContentLoaded={INJECT}
+        injectedJavaScript={INJECT}
+        onLoadEnd={() => setLoading(false)} onNavigationStateChange={onNav} sharedCookiesEnabled />
       {loading && (
         <View style={styles.overlay}>
           <ActivityIndicator color={colors.primary} size="large" />
