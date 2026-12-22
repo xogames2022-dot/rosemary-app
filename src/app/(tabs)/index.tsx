@@ -5,7 +5,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProductCard } from '../../components/ProductCard';
 import { ErrorView, Loading } from '../../components/State';
-import { filterProducts, getCatalog } from '../../lib/api';
+import { filterProducts, getCategories, getNewest } from '../../lib/api';
 import { MAX_WIDTH, colors, config, fonts, shadow, useAppWidth, useColumns } from '../../lib/config';
 import { LANGS, useI18n } from '../../lib/i18n';
 import { useAsync } from '../../lib/useAsync';
@@ -17,9 +17,10 @@ export default function Home() {
   const width = useAppWidth();
   const catColumns = width >= 1000 ? 6 : width >= 700 ? 3 : 2;
   const { t, lang, rtl, setLang } = useI18n();
-  const { data: catalog, error, loading, reload } = useAsync(() => getCatalog(), []);
-  const categories = catalog?.categories.filter((c) => c.lang === lang) ?? [];
-  const newest = catalog ? filterProducts(catalog, lang).slice(0, 12) : [];
+  const { data: allCategories, error, loading, reload } = useAsync(getCategories, []);
+  const { data: products, loading: loadingNewest, reload: reloadNewest } = useAsync(getNewest, []);
+  const categories = allCategories?.filter((c) => c.lang === lang) ?? [];
+  const newest = products ? filterProducts(products, lang).slice(0, 12) : [];
   const usps = [
     [t.usp1Title, t.usp1Text],
     [t.usp2Title, t.usp2Text],
@@ -39,11 +40,9 @@ export default function Home() {
         </View>
       </View>
 
-      {loading && !catalog ? (
-        <Loading />
-      ) : error || !catalog ? (
+      {!loading && !allCategories ? (
         <>
-          <ErrorView message={error ?? t.errorUnknown} onRetry={reload} />
+          <ErrorView message={error ?? t.errorUnknown} onRetry={() => { reload(); reloadNewest(); }} />
           <LegalLinks />
         </>
       ) : (
@@ -52,13 +51,15 @@ export default function Home() {
             <Text style={styles.heroKicker}>{t.heroKicker}</Text>
             <Text style={[styles.heroTitle, width >= 700 && { fontSize: 40, lineHeight: 48 }]}>{t.heroTitle}</Text>
             <Text style={styles.heroText}>{t.heroText}</Text>
-            {categories[0] && (
+            {categories[0] ? (
               <Link href={{ pathname: '/category/[id]', params: { id: categories[0].id, name: categories[0].name } }} asChild>
                 <Pressable style={styles.heroBtn}>
                   <Text style={styles.heroBtnText}>{t.shopNow}</Text>
                   <Ionicons name={rtl ? 'arrow-back' : 'arrow-forward'} size={16} color={colors.primaryDark} />
                 </Pressable>
               </Link>
+            ) : (
+              <View style={styles.heroBtnSpace} />
             )}
           </View>
 
@@ -77,6 +78,7 @@ export default function Home() {
           </View>
 
           <Text style={styles.h2}>{t.categories}</Text>
+          {!allCategories && <Loading />}
           <View style={styles.grid}>
             {categories.map((c) => (
               <View key={c.id} style={{ width: `${100 / catColumns}%` }}>
@@ -92,9 +94,10 @@ export default function Home() {
             ))}
           </View>
 
-          <Text style={styles.h2}>{t.newProducts}</Text>
+          {allCategories && (loadingNewest || newest.length > 0) && <Text style={styles.h2}>{t.newProducts}</Text>}
+          {allCategories && loadingNewest && !products && <Loading />}
           <View style={styles.grid}>
-            {newest.map((p) => (
+            {allCategories && newest.map((p) => (
               <View key={p.id} style={{ width: `${100 / columns}%` }}>
                 <ProductCard product={p} />
               </View>
@@ -140,6 +143,7 @@ const styles = StyleSheet.create({
   heroTitle: { color: '#fff', fontSize: 30, fontFamily: fonts.serif, lineHeight: 36 },
   heroText: { color: '#DCE6D9', fontSize: 15, lineHeight: 22, maxWidth: 460 },
   heroBtn: { marginTop: 8, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 },
+  heroBtnSpace: { height: 49 },
   heroBtnText: { color: colors.primaryDark, fontWeight: '700' },
   usps: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: 4, marginTop: 8 },
   usp: { flexGrow: 1, flexBasis: 260, flexDirection: 'row', alignItems: 'center', gap: 12, margin: 4, padding: 14, borderRadius: 14, backgroundColor: colors.card, ...shadow },
