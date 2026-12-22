@@ -65,9 +65,21 @@ const LIST_FIELDS = 'id,name,type,permalink,images,categories,prices,attributes,
 const CACHE_KEY = 'catalog-v2';
 const CACHE_TTL = 30 * 60 * 1000;
 
-export type Catalog = { products: Product[]; categories: (Category & { lang: Lang })[]; loadedAt: number };
+type ShopCategory = Category & { lang: Lang };
+export type Catalog = { products: Product[]; categories: ShopCategory[]; loadedAt: number };
 let memory: Catalog | undefined;
 let inflight: Promise<Catalog> | undefined;
+
+let categoriesInflight: Promise<ShopCategory[]> | undefined;
+
+function fetchCategories() {
+  categoriesInflight ??= request<Category[]>('/products/categories', { per_page: 100 })
+    .then(({ data }) =>
+      data.filter((c) => c.count > 0 && c.parent === 0).map((c) => ({ ...c, name: decode(c.name), lang: langOf(c.permalink) })),
+    )
+    .finally(() => (categoriesInflight = undefined));
+  return categoriesInflight;
+}
 
 async function fetchCatalog(): Promise<Catalog> {
   const page = (p: number) => request<Product[]>('/products', { per_page: 100, page: p, _fields: LIST_FIELDS });
@@ -76,10 +88,7 @@ async function fetchCatalog(): Promise<Catalog> {
   const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => page(i + 2).then((r) => r.data)));
   const products = [first.data, ...rest].flat();
 
-  const { data: cats } = await request<Category[]>('/products/categories', { per_page: 100 });
-  const categories = cats
-    .filter((c) => c.count > 0 && c.parent === 0)
-    .map((c) => ({ ...c, name: decode(c.name), lang: langOf(c.permalink) }));
+  const categories = await fetchCategories();
 
   // Bei manchen Kategorien (z. B. „Gewürze“) liefert der Shop die Zuordnung nicht am Produkt mit.
   // Dann die Produkte dieser Kategorie einzeln abfragen und die Zuordnung ergänzen.
@@ -97,20 +106,42 @@ async function fetchCatalog(): Promise<Catalog> {
   return { products, categories, loadedAt: Date.now() };
 }
 
-/** Katalog aus Speicher/Cache, sonst neu laden. Bei abgelaufenem Cache wird im Hintergrund aktualisiert. */
-export async function getCatalog(force = false): Promise<Catalog> {
-  if (!memory && !force) {
+/** Katalog aus Speicher/Cache, falls vorhanden. Ein abgelaufener wird im Hintergrund aktualisiert. */
+async function savedCatalog(): Promise<Catalog | undefined> {
+  if (!memory) {
     try {
       const raw = await AsyncStorage.getItem(CACHE_KEY);
-      if (raw) memory = JSON.parse(raw);
+      if (raw) memory ??= JSON.parse(raw);
     } catch {}
   }
-  const fresh = memory && Date.now() - memory.loadedAt < CACHE_TTL;
-  if (memory && !force) {
-    if (!fresh) refresh().catch(() => {});
-    return memory;
-  }
-  return refresh();
+  if (memory && Date.now() - memory.loadedAt >= CACHE_TTL) refresh().catch(() => {});
+  return memory;
+}
+
+// Der ganze Katalog braucht beim allerersten Start rund 15 Sekunden. Bis er da ist,
+// holen Startseite und Kategorien nur das, was sie gerade zeigen.
+
+export const getCategories = async () => (await savedCatalog())?.categories ?? fetchCategories();
+
+/** Neueste Produkte für die Startseite. Lädt danach den ganzen Katalog im Hintergrund. */
+export async function getNewest(): Promise<Product[]> {
+  const saved = await savedCatalog();
+  if (saved) return saved.products;
+  // Alle drei Sprachen kommen gemischt, 36 ergeben 12 je Sprache
+  const { data } = await request<Product[]>('/products', { per_page: 36, _fields: LIST_FIELDS });
+  refresh().catch(() => {});
+  return data;
+}
+
+/** Produkte einer Kategorie, ohne Kategorie alle (für die Suche). */
+export async function getProducts(category?: number): Promise<Product[]> {
+  const saved = await savedCatalog();
+  if (saved) return saved.products;
+  if (!category) return (await refresh()).products;
+  const { data } = await request<Product[]>('/products', { category, per_page: 100, _fields: LIST_FIELDS });
+  return data.map((p) =>
+    p.categories.some((c) => c.id === category) ? p : { ...p, categories: [...p.categories, { id: category, name: '', slug: '' }] },
+  );
 }
 
 function refresh() {
@@ -126,9 +157,9 @@ function refresh() {
 
 const norm = (s: string) => s.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-export function filterProducts(catalog: Catalog, lang: Lang, opts: { category?: number; search?: string } = {}) {
+export function filterProducts(products: Product[], lang: Lang, opts: { category?: number; search?: string } = {}) {
   const q = opts.search ? norm(opts.search) : '';
-  return catalog.products
+  return products
     .filter(
       (p) =>
         langOf(p.permalink) === lang &&

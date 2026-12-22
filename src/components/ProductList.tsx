@@ -1,6 +1,6 @@
 import { ReactElement, useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
-import { filterProducts, getCatalog } from '../lib/api';
+import { filterProducts, getProducts } from '../lib/api';
 import { MAX_WIDTH, colors, useColumns } from '../lib/config';
 import { useI18n } from '../lib/i18n';
 import { useAsync } from '../lib/useAsync';
@@ -13,12 +13,12 @@ const PAGE = 24;
 export function ProductList({ category, search, header }: { category?: number; search?: string; header?: ReactElement }) {
   const columns = useColumns();
   const { lang, t } = useI18n();
-  const { data: catalog, error, loading, reload } = useAsync(() => getCatalog(), []);
+  const { data: products, error, loading, reload } = useAsync(() => getProducts(category), [category]);
   const [shown, setShown] = useState(PAGE);
-  const items = useMemo(() => (catalog ? filterProducts(catalog, lang, { category, search }) : []), [catalog, lang, category, search]);
+  const items = useMemo(() => (products ? filterProducts(products, lang, { category, search }) : []), [products, lang, category, search]);
 
-  if (loading && !catalog) return <Loading />;
-  if (error || !catalog) return <ErrorView message={error ?? t.errorUnknown} onRetry={reload} />;
+  if (loading && !products) return <Loading />;
+  if (error || !products) return <ErrorView message={error ?? t.errorUnknown} onRetry={reload} />;
 
   return (
     <FlatList
