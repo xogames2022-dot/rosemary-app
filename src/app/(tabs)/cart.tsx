@@ -8,7 +8,7 @@ import { useCart } from '../../lib/cart';
 import { colors, fonts, shadow } from '../../lib/config';
 import { useI18n } from '../../lib/i18n';
 
-const FREE_SHIPPING = 1000; // 10 € in Cent
+const FREE_SHIPPING = 6000; // 60 € in Cent (laut Versandseite des Shops, darunter 6 € Versand)
 
 export default function CartScreen() {
   const { items, total, setQuantity } = useCart();
