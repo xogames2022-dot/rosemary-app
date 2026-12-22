@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { WebView, WebViewNavigation } from 'react-native-webview';
 import { checkoutUrl, useCart } from '../lib/cart';
 import { colors, config } from '../lib/config';
 import { useI18n } from '../lib/i18n';
+import { BLOCK_TRACKING, UNBLOCK_TRACKING, askTrackingAllowed, noTrackingStart } from '../lib/tracking';
 
 /**
  * Kasse über die echte Shop-Kasse (Zahlung, Versand, Rechtstexte bleiben im Shop).
@@ -19,8 +20,14 @@ const INJECT = `(function(){var s=document.createElement('style');s.textContent=
 export default function Checkout() {
   const cart = useCart();
   const { lang } = useI18n();
-  const [uri, setUri] = useState(() => checkoutUrl(cart.items));
+  const [startUri] = useState(() => checkoutUrl(cart.items));
+  const [uri, setUri] = useState(startUri);
   const [loading, setLoading] = useState(true);
+  // Kasse erst laden, wenn die Tracking-Frage beantwortet ist
+  const [tracking, setTracking] = useState<boolean>();
+  useEffect(() => {
+    askTrackingAllowed().then(setTracking);
+  }, []);
 
   const onNav = (nav: WebViewNavigation) => {
     // Der Kassen-Link landet immer auf der deutschen Kasse. Der Warenkorb liegt dann im Shop-Cookie,
@@ -38,11 +45,13 @@ export default function Checkout() {
 
   return (
     <View style={{ flex: 1 }}>
-      <WebView
-        source={{ uri }}
-        injectedJavaScriptBeforeContentLoaded={INJECT}
-        injectedJavaScript={INJECT}
-        onLoadEnd={() => setLoading(false)} onNavigationStateChange={onNav} sharedCookiesEnabled />
+      {tracking !== undefined && (
+        <WebView
+          source={!tracking && uri === startUri ? noTrackingStart(uri, config.shopUrl) : { uri }}
+          injectedJavaScriptBeforeContentLoaded={(tracking ? UNBLOCK_TRACKING : BLOCK_TRACKING) + INJECT}
+          injectedJavaScript={INJECT}
+          onLoadEnd={() => setLoading(false)} onNavigationStateChange={onNav} sharedCookiesEnabled />
+      )}
       {loading && (
         <View style={styles.overlay}>
           <ActivityIndicator color={colors.primary} size="large" />
