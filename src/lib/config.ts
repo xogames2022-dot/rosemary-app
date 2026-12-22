@@ -1,7 +1,13 @@
 import Constants from 'expo-constants';
 import { Platform, useWindowDimensions } from 'react-native';
 
-type Extra = { shopUrl: string; shopName: string; logoUrl: string; checkoutPaths: Record<'de' | 'en' | 'ar', string> };
+type Extra = {
+  shopUrl: string;
+  shopName: string;
+  logoUrl: string;
+  checkoutPaths: Record<'de' | 'en' | 'ar', string>;
+  legalPaths: Record<'de' | 'en' | 'ar', { privacy: string; imprint: string }>;
+};
 const extra = (Constants.expoConfig?.extra ?? {}) as Partial<Extra>;
 
 /** Shop-Einstellungen aus app.json → expo.extra. Für einen anderen Shop nur dort ändern. */
@@ -10,6 +16,11 @@ export const config: Extra = {
   shopName: extra.shopName ?? 'Shop',
   logoUrl: extra.logoUrl ?? '',
   checkoutPaths: extra.checkoutPaths ?? { de: '/checkout/', en: '/en/checkout/', ar: '/ar/checkout/' },
+  legalPaths: extra.legalPaths ?? {
+    de: { privacy: '/datenschutz/', imprint: '/impressum/' },
+    en: { privacy: '/datenschutz/', imprint: '/impressum/' },
+    ar: { privacy: '/datenschutz/', imprint: '/impressum/' },
+  },
 };
 
 export const colors = {

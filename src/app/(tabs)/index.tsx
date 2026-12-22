@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Link } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProductCard } from '../../components/ProductCard';
 import { ErrorView, Loading } from '../../components/State';
@@ -42,7 +42,10 @@ export default function Home() {
       {loading && !catalog ? (
         <Loading />
       ) : error || !catalog ? (
-        <ErrorView message={error ?? t.errorUnknown} onRetry={reload} />
+        <>
+          <ErrorView message={error ?? t.errorUnknown} onRetry={reload} />
+          <LegalLinks />
+        </>
       ) : (
         <ScrollView contentContainerStyle={styles.page}>
           <View style={[styles.hero, width >= 700 && { padding: 48 }]}>
@@ -97,9 +100,28 @@ export default function Home() {
               </View>
             ))}
           </View>
+          <LegalLinks />
         </ScrollView>
       )}
     </SafeAreaView>
+  );
+}
+
+/** Datenschutz und Impressum: von Apple, Google und dem deutschen Recht in der App verlangt. */
+function LegalLinks() {
+  const { t, lang } = useI18n();
+  const paths = config.legalPaths[lang];
+  return (
+    <View style={styles.legal}>
+      {[
+        [t.privacy, paths.privacy],
+        [t.imprint, paths.imprint],
+      ].map(([label, path]) => (
+        <Pressable key={path} accessibilityRole="link" onPress={() => Linking.openURL(config.shopUrl + path)} hitSlop={8}>
+          <Text style={styles.legalText}>{label}</Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -127,5 +149,7 @@ const styles = StyleSheet.create({
   cat: { margin: 8, aspectRatio: 1.6, borderRadius: 14, overflow: 'hidden', justifyContent: 'flex-end', padding: 14, backgroundColor: colors.primaryDark },
   catShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(20,28,18,0.38)' },
   catName: { color: '#fff', fontSize: 18, fontFamily: fonts.serif },
+  legal: { flexDirection: 'row', justifyContent: 'center', gap: 28, paddingVertical: 24 },
+  legalText: { color: colors.muted, fontSize: 14, textDecorationLine: 'underline' },
   catCount: { color: '#E8EFE6', fontSize: 12, marginTop: 2 },
 });

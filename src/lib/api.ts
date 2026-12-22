@@ -20,7 +20,7 @@ export type Prices = {
   currency_minor_unit: number;
   price_range: { min_amount: string; max_amount: string } | null;
 };
-export type Category = { id: number; name: string; slug: string; count: number; image: Image | null; parent: number };
+export type Category = { id: number; name: string; slug: string; count: number; image: Image | null; parent: number; permalink: string };
 export type Attribute = { id: number; name: string; taxonomy: string | null; has_variations: boolean; terms: { id: number; name: string; slug: string }[] };
 export type Variation = { id: number; attributes: { name: string; value: string }[] };
 export type Product = {
@@ -62,7 +62,7 @@ export function langOf(url: string): Lang {
 // Darum lädt die App den ganzen Katalog (ca. 400 Einträge) einmal, merkt ihn sich 30 Minuten
 // und filtert Sprache, Kategorie und Suche selbst. Danach ist alles sofort da.
 const LIST_FIELDS = 'id,name,type,permalink,images,categories,prices,attributes,variations,is_in_stock,is_purchasable';
-const CACHE_KEY = 'catalog-v1';
+const CACHE_KEY = 'catalog-v2';
 const CACHE_TTL = 30 * 60 * 1000;
 
 export type Catalog = { products: Product[]; categories: (Category & { lang: Lang })[]; loadedAt: number };
@@ -76,13 +76,23 @@ async function fetchCatalog(): Promise<Catalog> {
   const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => page(i + 2).then((r) => r.data)));
   const products = [first.data, ...rest].flat();
 
-  // Sprache der Kategorien aus den Kategorie-Links der Produkte ableiten
-  const catLang = new Map<number, Lang>();
-  for (const p of products) for (const c of p.categories) if (c.link) catLang.set(c.id, langOf(c.link));
   const { data: cats } = await request<Category[]>('/products/categories', { per_page: 100 });
   const categories = cats
-    .filter((c) => c.count > 0 && c.parent === 0 && catLang.has(c.id))
-    .map((c) => ({ ...c, name: decode(c.name), lang: catLang.get(c.id)! }));
+    .filter((c) => c.count > 0 && c.parent === 0)
+    .map((c) => ({ ...c, name: decode(c.name), lang: langOf(c.permalink) }));
+
+  // Bei manchen Kategorien (z. B. „Gewürze“) liefert der Shop die Zuordnung nicht am Produkt mit.
+  // Dann die Produkte dieser Kategorie einzeln abfragen und die Zuordnung ergänzen.
+  const known = new Set(products.flatMap((p) => p.categories.map((c) => c.id)));
+  await Promise.all(
+    categories
+      .filter((c) => !known.has(c.id))
+      .map(async (c) => {
+        const { data } = await request<{ id: number }[]>('/products', { category: c.id, per_page: 100, _fields: 'id' });
+        const ids = new Set(data.map((p) => p.id));
+        for (const p of products) if (ids.has(p.id)) p.categories.push({ id: c.id, name: c.name, slug: c.slug });
+      }),
+  );
 
   return { products, categories, loadedAt: Date.now() };
 }

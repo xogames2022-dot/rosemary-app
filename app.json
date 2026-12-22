@@ -38,6 +38,11 @@
         "en": "/en/checkout/",
         "ar": "/ar/checkout-ar/"
       },
+      "legalPaths": {
+        "de": { "privacy": "/datenschutz/", "imprint": "/impressum/" },
+        "en": { "privacy": "/en/privacy-policy-2/", "imprint": "/en/imprint/" },
+        "ar": { "privacy": "/ar/privacy-policy-arabic/", "imprint": "/ar/impressum-2/" }
+      },
       "logoUrl": "https://rosemaryshop.de/wp-content/uploads/2026/10/rosemary-logo.png"
     }
   }
