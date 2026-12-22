@@ -107,7 +107,7 @@ export default function Home() {
   );
 }
 
-/** Datenschutz und Impressum: von Apple, Google und dem deutschen Recht in der App verlangt. */
+/** Rechtstexte direkt aus dem Shop, damit sie immer aktuell sind. Datenschutz und Impressum sind von Apple, Google und dem deutschen Recht verlangt. */
 function LegalLinks() {
   const { t, lang } = useI18n();
   const paths = config.legalPaths[lang];
@@ -116,6 +116,8 @@ function LegalLinks() {
       {[
         [t.privacy, paths.privacy],
         [t.imprint, paths.imprint],
+        [t.terms, paths.terms],
+        [t.withdraw, paths.withdraw],
       ].map(([label, path]) => (
         <Pressable key={path} accessibilityRole="link" onPress={() => Linking.openURL(config.shopUrl + path)} hitSlop={8}>
           <Text style={styles.legalText}>{label}</Text>
@@ -149,7 +151,7 @@ const styles = StyleSheet.create({
   cat: { margin: 8, aspectRatio: 1.6, borderRadius: 14, overflow: 'hidden', justifyContent: 'flex-end', padding: 14, backgroundColor: colors.primaryDark },
   catShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(20,28,18,0.38)' },
   catName: { color: '#fff', fontSize: 18, fontFamily: fonts.serif },
-  legal: { flexDirection: 'row', justifyContent: 'center', gap: 28, paddingVertical: 24 },
+  legal: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 28, rowGap: 14, paddingHorizontal: 16, paddingVertical: 24 },
   legalText: { color: colors.muted, fontSize: 14, textDecorationLine: 'underline' },
   catCount: { color: '#E8EFE6', fontSize: 12, marginTop: 2 },
 });

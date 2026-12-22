@@ -8,7 +8,18 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "de.rosemaryshop.app"
+      "bundleIdentifier": "de.rosemaryshop.app",
+      "infoPlist": { "CFBundleAllowMixedLocalizations": true },
+      "privacyManifests": {
+        "NSPrivacyTracking": true,
+        "NSPrivacyTrackingDomains": [
+          "connect.facebook.net",
+          "www.facebook.com",
+          "www.googletagmanager.com",
+          "www.googleadservices.com",
+          "googleads.g.doubleclick.net"
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +29,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "de.rosemaryshop.app"
+      "package": "de.rosemaryshop.app",
+      "blockedPermissions": ["com.google.android.gms.permission.AD_ID"]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -29,6 +41,10 @@
       "expo-router",
       "expo-image",
       [
+        "expo-tracking-transparency",
+        { "userTrackingPermission": "Mit deiner Erlaubnis nutzen wir Facebook und Google, um zu messen, welche Werbung zu Bestellungen führt. Du kannst auch ohne Zustimmung bestellen." }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
@@ -37,6 +53,11 @@
         }
       ]
     ],
+    "locales": {
+      "de": "./locales/de.json",
+      "en": "./locales/en.json",
+      "ar": "./locales/ar.json"
+    },
     "scheme": "rosemary",
     "extra": {
       "shopUrl": "https://rosemaryshop.de",
@@ -47,9 +68,9 @@
         "ar": "/ar/checkout-ar/"
       },
       "legalPaths": {
-        "de": { "privacy": "/datenschutz/", "imprint": "/impressum/" },
-        "en": { "privacy": "/en/privacy-policy-2/", "imprint": "/en/imprint/" },
-        "ar": { "privacy": "/ar/privacy-policy-arabic/", "imprint": "/ar/impressum-2/" }
+        "de": { "privacy": "/datenschutz/", "imprint": "/impressum/", "terms": "/agb/", "withdraw": "/vertrag-widerrufen-de/" },
+        "en": { "privacy": "/en/privacy-policy-2/", "imprint": "/en/imprint/", "terms": "/en/terms-conditions/", "withdraw": "/en/withdraw-from-contract/" },
+        "ar": { "privacy": "/ar/privacy-policy-arabic/", "imprint": "/ar/impressum-2/", "terms": "/ar/terms-conditions-arabic/", "withdraw": "/ar/vertrag-widerrufen-2/" }
       },
       "logoUrl": "https://rosemaryshop.de/wp-content/uploads/2026/10/rosemary-logo.png"
     }

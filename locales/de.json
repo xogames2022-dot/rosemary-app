@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSUserTrackingUsageDescription": "Mit deiner Erlaubnis nutzen wir Facebook und Google, um zu messen, welche Werbung zu Bestellungen führt. Du kannst auch ohne Zustimmung bestellen."
+  }
+}
