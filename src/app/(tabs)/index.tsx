@@ -81,7 +81,7 @@ export default function Home() {
                   <Pressable style={StyleSheet.flatten([styles.cat, { aspectRatio: catColumns === 6 ? 1 : 1.6 }])}>
                     <Image source={c.image?.src} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
                     <View style={styles.catShade} />
-                    <Text style={styles.catName}>{c.name}</Text>
+                    <Text style={[styles.catName, catColumns === 2 && { fontSize: 15 }]} numberOfLines={2}>{c.name}</Text>
                     <Text style={styles.catCount}>{t.products(c.count)}</Text>
                   </Pressable>
                 </Link>
@@ -104,9 +104,9 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  topbar: { alignItems: 'center', paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  topbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   logo: { width: 96, height: 54 }, // Logo 480×271
-  langs: { position: 'absolute', end: 12, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  langs: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   langBtn: { minWidth: 30, height: 26, paddingHorizontal: 6, borderRadius: 13, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
   langBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   langText: { fontSize: 11, fontWeight: '700', color: colors.muted },

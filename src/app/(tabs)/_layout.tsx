@@ -21,8 +21,9 @@ export default function TabsLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, ...(Platform.OS === 'web' && { height: 68, paddingTop: 6, paddingBottom: 14 }) },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, ...(Platform.OS === 'web' && { height: 64 }) },
+        tabBarItemStyle: Platform.OS === 'web' ? { paddingVertical: 6 } : undefined,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600', lineHeight: 14 },
         headerStyle: { backgroundColor: colors.bg },
         headerShadowVisible: false,
         headerTitleAlign: 'center',
