@@ -121,6 +121,13 @@ async function savedCatalog(): Promise<Catalog | undefined> {
 // Der ganze Katalog braucht beim allerersten Start rund 15 Sekunden. Bis er da ist,
 // holen Startseite und Kategorien nur das, was sie gerade zeigen.
 
+// Schon gezeigte Produkte, damit ihre Produktseite auch ohne Katalog sofort da ist
+const seen = new Map<number, Product>();
+const remember = (products: Product[]) => {
+  for (const p of products) seen.set(p.id, p);
+  return products;
+};
+
 export const getCategories = async () => (await savedCatalog())?.categories ?? fetchCategories();
 
 /** Neueste Produkte für die Startseite. Lädt danach den ganzen Katalog im Hintergrund. */
@@ -130,7 +137,7 @@ export async function getNewest(): Promise<Product[]> {
   // Alle drei Sprachen kommen gemischt, 36 ergeben 12 je Sprache
   const { data } = await request<Product[]>('/products', { per_page: 36, _fields: LIST_FIELDS });
   refresh().catch(() => {});
-  return data;
+  return remember(data);
 }
 
 /** Produkte einer Kategorie, ohne Kategorie alle (für die Suche). */
@@ -139,7 +146,7 @@ export async function getProducts(category?: number): Promise<Product[]> {
   if (saved) return saved.products;
   if (!category) return (await refresh()).products;
   const { data } = await request<Product[]>('/products', { category, per_page: 100, _fields: LIST_FIELDS });
-  return data.map((p) =>
+  return remember(data).map((p) =>
     p.categories.some((c) => c.id === category) ? p : { ...p, categories: [...p.categories, { id: category, name: '', slug: '' }] },
   );
 }
@@ -171,6 +178,15 @@ export function filterProducts(products: Product[], lang: Lang, opts: { category
 
 /** Einzelnes Produkt (oder Variante) live aus dem Shop, mit Beschreibung und aktuellem Preis. */
 export const getProduct = async (id: number) => (await request<Product>(`/products/${id}`)).data;
+
+/** Schon geladenes Produkt, damit die Produktseite sofort etwas zeigt. */
+export const savedProduct = (id: number) => memory?.products.find((p) => p.id === id) ?? seen.get(id);
+
+export type Variant = Pick<Product, 'id' | 'prices' | 'is_in_stock' | 'is_purchasable'>;
+
+/** Preis und Bestand aller Größen eines Produkts in einer Anfrage. Einzeln bräuchte jede Auswahl über eine Sekunde. */
+export const getVariants = async (productId: number) =>
+  (await request<Variant[]>('/products', { type: 'variation', parent: productId, per_page: 100, _fields: 'id,prices,is_in_stock,is_purchasable' })).data;
 
 // ---------- Formatierung ----------
 export function formatPrice(amount: string | number, minor = 2) {
