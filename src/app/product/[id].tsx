@@ -2,9 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, Loading } from '../../components/State';
-import { Product, decode, formatPrice, getProduct, priceLabel, stripHtml } from '../../lib/api';
+import { Product, decode, formatPrice, getProduct, getVariants, priceLabel, savedProduct, stripHtml } from '../../lib/api';
 import { useCart } from '../../lib/cart';
 import { MAX_WIDTH, colors, fonts, shadow, useAppWidth } from '../../lib/config';
 import { useI18n } from '../../lib/i18n';
@@ -13,9 +13,11 @@ import { useAsync } from '../../lib/useAsync';
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useI18n();
-  const { data: product, error, loading, reload } = useAsync(() => getProduct(Number(id)), [id]);
+  const { data: live, error, loading, reload } = useAsync(() => getProduct(Number(id)), [id]);
+  // Bis die aktuellen Daten da sind, das Produkt aus dem Katalog zeigen
+  const product = live ?? savedProduct(Number(id));
   if (loading && !product) return <Loading />;
-  if (error || !product) return <ErrorView message={error ?? t.errorUnknown} onRetry={reload} />;
+  if (!product) return <ErrorView message={error ?? t.errorUnknown} onRetry={reload} />;
   return <ProductDetail product={product} />;
 }
 
@@ -25,9 +27,10 @@ function ProductDetail({ product }: { product: Product }) {
   const wide = useAppWidth() >= 800;
   const variantAttrs = product.attributes.filter((a) => a.has_variations);
   const [selected, setSelected] = useState<Record<string, string>>({});
-  const [variant, setVariant] = useState<Product>();
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
+  // Schon getippt, aber die Preise der Größen laden noch: danach von selbst in den Warenkorb legen
+  const [pending, setPending] = useState(false);
 
   // Passende Variante zur Auswahl finden (leerer Wert = "beliebig")
   const variation = useMemo(() => {
@@ -35,14 +38,13 @@ function ProductDetail({ product }: { product: Product }) {
     return product.variations.find((v) => v.attributes.every((a) => !a.value || selected[a.name.toLowerCase()] === a.value));
   }, [selected, product, variantAttrs.length]);
 
-  useEffect(() => {
-    setVariant(undefined);
-    if (variation) getProduct(variation.id).then(setVariant).catch(() => {});
-  }, [variation]);
-
   const isVariable = variantAttrs.length > 0;
+  const { data: variants, loading: loadingVariants, reload: reloadVariants } = useAsync(async () => (isVariable ? getVariants(product.id) : []), [product.id, isVariable]);
+  const variant = variation && variants?.find((v) => v.id === variation.id);
   const prices = variant?.prices ?? product.prices;
-  const canAdd = product.is_purchasable && product.is_in_stock && (!isVariable || !!variant);
+  const canAdd = product.is_purchasable && product.is_in_stock && (!isVariable || (!!variant?.is_purchasable && variant.is_in_stock));
+  const waiting = product.is_purchasable && product.is_in_stock && !!variation && !variants && loadingVariants;
+  const failed = !!variation && !variants && !loadingVariants;
 
   const add = () => {
     const variantLabel = isVariable ? variantAttrs.map((a) => termName(a, selected[a.name.toLowerCase()])).join(', ') : undefined;
@@ -54,7 +56,14 @@ function ProductDetail({ product }: { product: Product }) {
     setTimeout(() => setAdded(false), 1800);
   };
 
-  const buttonLabel = !product.is_in_stock ? t.soldOut : added ? t.inCart : isVariable && !variant ? t.chooseSize : t.addToCart;
+  useEffect(() => {
+    if (!pending || waiting) return;
+    setPending(false);
+    if (canAdd) add();
+  });
+
+  const active = canAdd || waiting;
+  const buttonLabel = !product.is_in_stock || variant?.is_in_stock === false ? t.soldOut : failed ? t.retry : added ? t.inCart : isVariable && !variation ? t.chooseSize : t.addToCart;
 
   return (
     <>
@@ -74,10 +83,10 @@ function ProductDetail({ product }: { product: Product }) {
               <Text style={styles.label}>{attr.name === 'Gewicht' ? t.weight : attr.name}</Text>
               <View style={styles.chips}>
                 {attr.terms.map((t) => {
-                  const active = selected[attr.name.toLowerCase()] === t.slug;
+                  const chosen = selected[attr.name.toLowerCase()] === t.slug;
                   return (
-                    <Pressable key={t.id} onPress={() => setSelected((s) => ({ ...s, [attr.name.toLowerCase()]: t.slug }))} style={[styles.chip, active && styles.chipActive]}>
-                      <Text style={[styles.chipText, active && { color: '#fff' }]}>{t.name}</Text>
+                    <Pressable key={t.id} disabled={pending} onPress={() => setSelected((s) => ({ ...s, [attr.name.toLowerCase()]: t.slug }))} style={[styles.chip, chosen && styles.chipActive]}>
+                      <Text style={[styles.chipText, chosen && { color: '#fff' }]}>{t.name}</Text>
                     </Pressable>
                   );
                 })}
@@ -95,9 +104,15 @@ function ProductDetail({ product }: { product: Product }) {
                 <Ionicons name="add" size={18} color={colors.text} />
               </Pressable>
             </View>
-            <Pressable disabled={!canAdd} onPress={add} style={[styles.addBtn, !canAdd && styles.addBtnDisabled, added && { backgroundColor: colors.primaryDark }]}>
-              <Ionicons name={added ? 'checkmark' : 'bag-add-outline'} size={18} color={canAdd ? '#fff' : colors.muted} />
-              <Text style={[styles.addText, !canAdd && { color: colors.muted }]}>{buttonLabel}</Text>
+            <Pressable disabled={(!active && !failed) || pending} onPress={failed ? reloadVariants : waiting ? () => setPending(true) : add} style={[styles.addBtn, !active && styles.addBtnDisabled, added && { backgroundColor: colors.primaryDark }]}>
+              {pending ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <>
+                  <Ionicons name={added ? 'checkmark' : failed ? 'refresh' : 'bag-add-outline'} size={18} color={active ? '#fff' : colors.muted} />
+                  <Text style={[styles.addText, !active && { color: colors.muted }]}>{buttonLabel}</Text>
+                </>
+              )}
             </Pressable>
           </View>
 
