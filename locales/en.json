@@ -1,5 +1,5 @@
 {
   "ios": {
-    "NSUserTrackingUsageDescription": "With your permission, we use Facebook and Google to measure which ads lead to orders. You can order without agreeing."
+    "CFBundleDisplayName": "Rosemary"
   }
 }

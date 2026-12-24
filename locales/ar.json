@@ -1,5 +1,5 @@
 {
   "ios": {
-    "NSUserTrackingUsageDescription": "بإذنك نستخدم فيسبوك وجوجل لقياس الإعلانات التي تؤدي إلى الطلبات. يمكنك الطلب حتى دون الموافقة."
+    "CFBundleDisplayName": "Rosemary"
   }
 }

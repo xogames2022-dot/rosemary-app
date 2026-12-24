@@ -9,17 +9,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "de.rosemaryshop.app",
-      "infoPlist": { "CFBundleAllowMixedLocalizations": true },
-      "privacyManifests": {
-        "NSPrivacyTracking": true,
-        "NSPrivacyTrackingDomains": [
-          "connect.facebook.net",
-          "www.facebook.com",
-          "www.googletagmanager.com",
-          "www.googleadservices.com",
-          "googleads.g.doubleclick.net"
-        ]
-      }
+      "infoPlist": { "CFBundleAllowMixedLocalizations": true }
     },
     "android": {
       "adaptiveIcon": {
@@ -40,10 +30,6 @@
     "plugins": [
       "expo-router",
       "expo-image",
-      [
-        "expo-tracking-transparency",
-        { "userTrackingPermission": "Mit deiner Erlaubnis nutzen wir Facebook und Google, um zu messen, welche Werbung zu Bestellungen führt. Du kannst auch ohne Zustimmung bestellen." }
-      ],
       [
         "expo-splash-screen",
         {
